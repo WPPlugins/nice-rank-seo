@@ -4,7 +4,7 @@ Tags: seo, redirects, schema, local seo, leads
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.9
+Stable tag: 1.2.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,9 @@ If your site has a real `robots.txt` file on its server, crawlers read that file
 Its tables, settings, scheduled tasks and per-page data. Titles and descriptions it wrote into another SEO plugin's fields stay.
 
 == Changelog ==
+
+= 1.2.10 =
+* Fix: the XML sitemap address (/wp-sitemap.xml) could return "not found" on a site where another SEO plugin had previously switched the WordPress sitemap off. The plugin now repairs the address by itself.
 
 = 1.2.9 =
 * The sharing image is optional: without one, the organisation logo is used, so the same picture is not asked for twice.

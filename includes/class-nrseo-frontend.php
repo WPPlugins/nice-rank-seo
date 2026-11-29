@@ -14,6 +14,7 @@ class NRSEO_Frontend {
 
 	public static function init() {
 		add_filter( 'wp_sitemaps_enabled', array( __CLASS__, 'sitemaps_enabled' ) );
+		add_action( 'admin_init', array( __CLASS__, 'repair_sitemap_address' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_serve_llms' ), 1 );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_meta_box' ) );
 		add_action( 'save_post', array( __CLASS__, 'save_meta_box' ), 10, 2 );
@@ -355,6 +356,32 @@ class NRSEO_Frontend {
 			),
 			array( 'type' => 'application/ld+json' )
 		);
+	}
+
+	/**
+	 * Makes sure WordPress knows the sitemap's address.
+	 *
+	 * WordPress keeps a saved list of the addresses it answers. If that list was built while another SEO plugin had
+	 * the WordPress sitemap switched off, /wp-sitemap.xml is missing from it and returns "not found" even though the
+	 * sitemap is on. When that is the case the list is rebuilt, once, the next time an admin screen is opened.
+	 */
+	public static function repair_sitemap_address() {
+		if ( ! self::active() || ! self::on( 'sitemap' ) || ! get_option( 'permalink_structure' ) || ! function_exists( 'wp_sitemaps_get_server' ) ) {
+			return;
+		}
+		if ( ! wp_sitemaps_get_server()->sitemaps_enabled() ) {
+			return;
+		}
+		$rules = get_option( 'rewrite_rules' );
+		if ( ! is_array( $rules ) || isset( $rules['^wp-sitemap\.xml$'] ) ) {
+			return;
+		}
+		// Tried at most once an hour, so a site where rebuilding does not help is not rebuilt on every screen.
+		if ( get_transient( 'nrseo_sitemap_repair' ) ) {
+			return;
+		}
+		set_transient( 'nrseo_sitemap_repair', 1, HOUR_IN_SECONDS );
+		flush_rewrite_rules( false );
 	}
 
 	public static function sitemaps_enabled( $enabled ) {

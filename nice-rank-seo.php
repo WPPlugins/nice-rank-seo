@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Nice Rank SEO
  * Description:       Search titles, structured data, redirects, local business details, a page-by-page task list and form leads. Works alone or with Nice Rank.
- * Version:           1.2.9
+ * Version:           1.2.10
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Nice Rank
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'NRSEO_VERSION', '1.2.9' );
+define( 'NRSEO_VERSION', '1.2.10' );
 define( 'NRSEO_DB_VERSION', '2' );
 define( 'NRSEO_FILE', __FILE__ );
 define( 'NRSEO_DIR', plugin_dir_path( __FILE__ ) );
