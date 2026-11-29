@@ -1,0 +1,6 @@
+.nrseo-form-wrap { max-width: 560px; }
+.nrseo-form label { display: block; }
+.nrseo-form input[type="text"], .nrseo-form input[type="email"], .nrseo-form input[type="tel"], .nrseo-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+.nrseo-form .nrseo-form-consent label { display: inline; }
+.nrseo-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+.nrseo-form-error { color: #8a2424; }
