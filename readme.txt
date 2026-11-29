@@ -4,7 +4,7 @@ Tags: seo, redirects, schema, local seo, leads
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.5
+Stable tag: 1.2.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,7 @@ Everything below works without an account and without paying for anything.
 * Redirects (301, 302 and 410), automatic redirects when a page's address changes, and a list of addresses visitors asked for that don't exist.
 * Local SEO: your business address, contact details and opening hours as structured data, with shortcodes and a block to show them.
 * A robots.txt editor, with tick boxes to ask AI crawlers not to read the site.
+* Integrations: Google Analytics, Google Tag Manager, and Google and Bing site verification, working alongside Site Kit by Google.
 * Import from Yoast SEO, Rank Math, All in One SEO and SEOPress, so titles, descriptions and keyphrases come with you.
 
 **Leads**
@@ -68,12 +69,25 @@ What is sent, and when:
 * When a lead is saved (and every 15 minutes for any that are waiting): the lead's name, email, phone and message, the other fields of the form, the form's name, the page it was sent from, the first page the visitor landed on, the referring address, campaign tags (utm values), and whether the visitor ticked the marketing opt-in together with the wording they agreed to.
 * Once a day: site health facts, namely the plugin, WordPress and PHP versions, whether the site uses https, whether it is hidden from search engines, which other SEO plugin is active, whether addresses are plain or pretty, and how many posts and pages are published.
 * When a post is published, if "Social posts for new articles" is on: the post's title, link, summary, featured image address, publish date, categories and tags.
-* When drafts are fetched: which drafts were saved here, and the link of any that you later published.
+* When you press "Scan and fill from Google" on the Local SEO screen: nothing but the request itself. Nice Rank answers with the business details it holds from your Google Business Profile.
+* When drafts are fetched: which drafts were saved here, and the link of any that you later published. On the same check, structured data waiting in Nice Rank is fetched, and Nice Rank is told which page each one was saved on, or why it could not be. If a draft has a featured image, the picture is then downloaded from Nice Rank's file storage, hosted by Supabase (an address ending in supabase.co), through a link that stops working within an hour. Nothing about the site is sent with that download.
 
 The service is provided by Nice Rank Marketing: https://nicerankmarketing.com
 
 * Terms: https://nicerankmarketing.com/terms
 * Privacy: https://nicerankmarketing.com/privacy
+
+**Google Analytics and Google Tag Manager**
+
+Used only if you enter a Google Analytics measurement ID or a Tag Manager container ID in Settings › Integrations. Until then nothing is loaded from Google and nothing is sent.
+
+When an ID is saved, each public page loads Google's tag (`gtag.js` or `gtm.js`) from googletagmanager.com in the visitor's browser. Google then receives what its tag collects: the page address and title, the referring address, the visitor's IP address and browser details, and its own cookie identifiers. Visits by signed-in editors and administrators are left out unless you switch that off. If Site Kit by Google is active and already adds the same tag, this plugin does not add it again.
+
+* Terms: https://marketingplatform.google.com/about/analytics/terms/us/
+* Tag Manager terms: https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/
+* Privacy: https://policies.google.com/privacy
+
+The Google and Bing verification codes are printed as meta tags on your own pages; nothing is sent to either service by this plugin.
 
 **Google Maps**
 
@@ -91,7 +105,7 @@ Used only on pages where you place the `[nice_rank_map]` shortcode or the busine
 == Installation ==
 
 1. Upload the plugin and activate it.
-2. Open Nice Rank SEO › Setup and follow the steps.
+2. Open Nice Rank SEO. A short welcome setup asks for what the plugin needs; you can finish it later. The Setup screen has the rest.
 3. To use it by itself, press "Use without Nice Rank" in the connect step. To connect, press Connect and sign in to Nice Rank in the window that opens.
 
 == Frequently Asked Questions ==
@@ -117,6 +131,22 @@ If your site has a real `robots.txt` file on its server, crawlers read that file
 Its tables, settings, scheduled tasks and per-page data. Titles and descriptions it wrote into another SEO plugin's fields stay.
 
 == Changelog ==
+
+= 1.2.9 =
+* The sharing image is optional: without one, the organisation logo is used, so the same picture is not asked for twice.
+* A welcome setup: a short, five-step pop-up on the plugin's screens for a new site, asking for the site name, organisation, business details and tracking ids. It can be left and picked up later.
+
+= 1.2.8 =
+* Settings › Integrations: Google Analytics, Google Tag Manager and Google and Bing site verification. Works alongside Site Kit by Google.
+* Local SEO: a link to your Google Business Profile, and a button that fills the form from it when the site is connected to Nice Rank.
+* The plugin's item in the WordPress sidebar shows the Nice Rank mark.
+* The arrows on Scan and the other refresh buttons turn while they work.
+
+= 1.2.7 =
+* Structured data made in Nice Rank's Schema Builder now arrives on the page it was made for and waits in that page's Nice Rank SEO box. It is added to the page only when you tick "Add to this page", and can be removed the same way.
+
+= 1.2.6 =
+* Drafts from Nice Rank now get the categories, tags and featured image chosen there. A category that does not exist yet is created.
 
 = 1.2.5 =
 * Scripts and styles are loaded through WordPress's own functions throughout.

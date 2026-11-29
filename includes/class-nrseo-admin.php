@@ -33,7 +33,7 @@ class NRSEO_Admin {
 	}
 
 	public static function menu() {
-		add_menu_page( 'Nice Rank SEO', 'Nice Rank SEO', 'edit_posts', 'nice-rank', array( __CLASS__, 'page_dashboard' ), 'dashicons-chart-line', 58 );
+		add_menu_page( 'Nice Rank SEO', 'Nice Rank SEO', 'edit_posts', 'nice-rank', array( __CLASS__, 'page_dashboard' ), 'none', 58 ); // The icon is the Nice Rank mark, set in assets/menu.css.
 		$callbacks = array(
 			'nice-rank'          => 'page_dashboard',
 			'nice-rank-tasks'    => 'page_tasks',
@@ -66,10 +66,9 @@ class NRSEO_Admin {
 				$rules[] = '#toplevel_page_nice-rank .wp-submenu a[href$="page=' . $slug . '"]';
 			}
 		}
+		// The sidebar icon, on every admin screen; the rule that hides the doubled-up items is attached to it.
+		wp_enqueue_style( 'nrseo-menu', NRSEO_URL . 'assets/menu.css', array(), NRSEO_VERSION );
 		if ( $rules ) {
-			// A handle with no file of its own, so the one rule can be attached as an inline style.
-			wp_register_style( 'nrseo-menu', false, array(), NRSEO_VERSION );
-			wp_enqueue_style( 'nrseo-menu' );
 			wp_add_inline_style( 'nrseo-menu', implode( ',', $rules ) . '{display:none}' );
 		}
 	}
@@ -106,6 +105,10 @@ class NRSEO_Admin {
 					'cancel'   => __( 'Cancel', 'nice-rank-seo' ),
 					'titleTip' => __( 'Leave empty to use the template.', 'nice-rank-seo' ),
 					'pick'     => __( 'Choose an image', 'nice-rank-seo' ),
+					'gbpWorking' => __( 'Asking Nice Rank for your Google Business Profile…', 'nice-rank-seo' ),
+					/* translators: %d: number of fields */
+					'gbpDone'  => __( '%d fields filled from Google. Check them, then press Save changes.', 'nice-rank-seo' ),
+					'gbpFail'  => __( 'Couldn’t get the details. Try again.', 'nice-rank-seo' ),
 					'use'      => __( 'Use this image', 'nice-rank-seo' ),
 				),
 			)
@@ -785,6 +788,7 @@ class NRSEO_Admin {
 			'representation' => __( 'Site representation', 'nice-rank-seo' ),
 			'content'        => __( 'Content types', 'nice-rank-seo' ),
 			'leads'          => __( 'Leads', 'nice-rank-seo' ),
+			'integrations'   => __( 'Integrations', 'nice-rank-seo' ),
 			'import'         => __( 'Import', 'nice-rank-seo' ),
 		);
 	}
@@ -835,7 +839,7 @@ class NRSEO_Admin {
 		);
 		NRSEO_UI::open( 'nice-rank-settings' );
 		$other = NRSEO_Seo::provider_name();
-		if ( '' !== $other && 'leads' !== $tab && 'import' !== $tab ) {
+		if ( '' !== $other && ! in_array( $tab, array( 'leads', 'import', 'integrations' ), true ) ) {
 			/* translators: %s: SEO plugin name */
 			NRSEO_UI::banner( 'warn', sprintf( __( '%s is active and writes this site’s titles, sharing tags and structured data. These settings take effect when it is switched off, so the two never print the same tags twice.', 'nice-rank-seo' ), $other ) );
 		}
@@ -845,10 +849,17 @@ class NRSEO_Admin {
 			'representation' => __( 'Who this site belongs to. Search engines use it for their knowledge panel.', 'nice-rank-seo' ),
 			'content'        => __( 'How search titles are built for each kind of content.', 'nice-rank-seo' ),
 			'leads'          => __( 'Where leads are collected from and how long they stay on this site.', 'nice-rank-seo' ),
+			'integrations'   => __( 'Connect Google Analytics, Tag Manager and the search engines’ site verification.', 'nice-rank-seo' ),
 			'import'         => __( 'Bring over the titles, descriptions and settings another SEO plugin saved on this site.', 'nice-rank-seo' ),
 		);
 		echo '<section class="nrseo-card">';
 		NRSEO_UI::head( $tabs[ $tab ], $intro[ $tab ] );
+		if ( 'integrations' === $tab ) {
+			NRSEO_Integrations::panel();
+			echo '</section>';
+			NRSEO_UI::close();
+			return;
+		}
 		if ( 'import' === $tab ) {
 			NRSEO_Import::panel();
 			echo '</section>';
@@ -886,7 +897,7 @@ class NRSEO_Admin {
 			}
 			/* translators: %s: example title */
 			echo '</div><p class="nrseo-help">' . esc_html( sprintf( __( 'The mark between the page title and the site name, as in “%s”.', 'nice-rank-seo' ), NRSEO_Frontend::fill( 'About us %sep% %sitename%' ) ) ) . '</p></fieldset>';
-			self::image_field( 'site_image', __( 'Site image', 'nice-rank-seo' ), $o['site_image'], __( 'Shown when a page with no image of its own is shared. 1200 × 630 pixels works best.', 'nice-rank-seo' ) );
+			self::image_field( 'site_image', __( 'Sharing image (optional)', 'nice-rank-seo' ), $o['site_image'], __( 'The wide picture shown when a page with no image of its own is shared on Facebook, X or in a message. 1200 × 630 pixels works best. Leave it empty and your logo from Site representation is used.', 'nice-rank-seo' ) );
 			echo '</div></div>';
 		} elseif ( 'representation' === $tab ) {
 			self::set_row_open( __( 'Organisation or person', 'nice-rank-seo' ), __( 'Choose whether this site represents a business or one person.', 'nice-rank-seo' ) );
@@ -894,7 +905,7 @@ class NRSEO_Admin {
 			echo '<label class="nrseo-radio"><input type="radio" name="represent" value="organization"' . checked( $o['represent'], 'organization', false ) . '> ' . esc_html__( 'Organisation', 'nice-rank-seo' ) . '</label><label class="nrseo-radio"><input type="radio" name="represent" value="person"' . checked( $o['represent'], 'person', false ) . '> ' . esc_html__( 'Person', 'nice-rank-seo' ) . '</label></fieldset></div></div>';
 			self::set_row_open( __( 'Organisation', 'nice-rank-seo' ), __( 'Used when the site represents an organisation.', 'nice-rank-seo' ) );
 			self::field( 'org_name', __( 'Organisation name', 'nice-rank-seo' ), $o['org_name'], '', NRSEO_Frontend::site_name() );
-			self::image_field( 'org_logo', __( 'Organisation logo', 'nice-rank-seo' ), $o['org_logo'], __( 'A square image of at least 112 × 112 pixels.', 'nice-rank-seo' ) );
+			self::image_field( 'org_logo', __( 'Organisation logo', 'nice-rank-seo' ), $o['org_logo'], __( 'A square image of at least 112 × 112 pixels. Search engines show it beside results about you, and it is also used when a page is shared unless you add a separate sharing image in Site basics.', 'nice-rank-seo' ) );
 			echo '</div></div>';
 			self::set_row_open( __( 'Person', 'nice-rank-seo' ), __( 'Used when the site represents a person.', 'nice-rank-seo' ) );
 			echo '<div class="nrseo-field"><label for="nrseo-s-person">' . esc_html__( 'Person', 'nice-rank-seo' ) . '</label>';

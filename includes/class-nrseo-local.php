@@ -15,6 +15,7 @@ class NRSEO_Local {
 	public static function init() {
 		add_filter( 'nrseo_schema_graph', array( __CLASS__, 'schema' ) );
 		add_action( 'admin_post_nrseo_save_local', array( __CLASS__, 'save' ) );
+		add_action( 'wp_ajax_nrseo_gbp_fetch', array( __CLASS__, 'ajax_profile' ) );
 		add_shortcode( 'nice_rank_address', array( __CLASS__, 'address_html' ) );
 		add_shortcode( 'nice_rank_hours', array( __CLASS__, 'hours_html' ) );
 		add_shortcode( 'nice_rank_map', array( __CLASS__, 'map_html' ) );
@@ -78,7 +79,7 @@ class NRSEO_Local {
 	public static function options() {
 		$o    = get_option( self::OPTION, array() );
 		$o    = is_array( $o ) ? $o : array();
-		$text = array( 'name', 'type', 'street', 'city', 'region', 'postcode', 'country', 'phone', 'email', 'price', 'lat', 'lng' );
+		$text = array( 'name', 'type', 'street', 'city', 'region', 'postcode', 'country', 'phone', 'email', 'price', 'lat', 'lng', 'gbp_url' );
 		$out  = array();
 		foreach ( $text as $key ) {
 			$out[ $key ] = isset( $o[ $key ] ) ? (string) $o[ $key ] : '';
@@ -162,6 +163,11 @@ class NRSEO_Local {
 		$src  = $logo ? wp_get_attachment_image_url( (int) $logo, 'full' ) : '';
 		if ( $src ) {
 			$node['image'] = $src;
+		}
+		if ( '' !== $o['gbp_url'] ) {
+			// Tells search engines the Google listing is this same business.
+			$node['hasMap'] = $o['gbp_url'];
+			$node['sameAs'] = array( $o['gbp_url'] );
 		}
 		// Days with the same hours are listed together.
 		$groups = array();
@@ -269,6 +275,91 @@ class NRSEO_Local {
 		return '' !== $html ? '<div class="nrseo-business">' . $html . '</div>' : '';
 	}
 
+	// ---- Filling the form from Google Business Profile ----
+
+	/** Why Nice Rank could not hand over business details, in plain words. */
+	private static function profile_reason( $reason ) {
+		$map = array(
+			'google_not_connected' => __( 'Google Business Profile is not connected in Nice Rank. Connect it there in Settings › Connections, then try again.', 'nice-rank-seo' ),
+			'no_location'          => __( 'Nice Rank has no Google Business Profile location for this client yet.', 'nice-rank-seo' ),
+			'local_not_included'   => __( 'Local SEO is not part of this Nice Rank plan.', 'nice-rank-seo' ),
+		);
+		return $map[ $reason ] ?? __( 'Nice Rank had no business details to send.', 'nice-rank-seo' );
+	}
+
+	/**
+	 * Asks Nice Rank for the business details it holds from Google Business Profile and returns them, cleaned,
+	 * for the form to show. Nothing is saved here: the person checks the form and presses Save.
+	 */
+	public static function ajax_profile() {
+		check_ajax_referer( 'nrseo_admin', 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You don’t have permission to do that.', 'nice-rank-seo' ) ), 403 );
+		}
+		if ( ! NRSEO_Connect::is_connected() ) {
+			wp_send_json_error( array( 'message' => __( 'Connect this site to Nice Rank first. Nice Rank reads your Google Business Profile for you.', 'nice-rank-seo' ) ) );
+		}
+		$reply = NRSEO_Api::request( 'GET', '/api/public/wp/business' );
+		if ( is_wp_error( $reply ) ) {
+			$data = (array) $reply->get_error_data();
+			// An app that does not have this address yet answers "not found".
+			wp_send_json_error( array( 'message' => 404 === (int) ( $data['status'] ?? 0 ) ? __( 'Nice Rank can’t send business details to this site yet.', 'nice-rank-seo' ) : $reply->get_error_message() ) );
+		}
+		$b = isset( $reply['business'] ) && is_array( $reply['business'] ) ? $reply['business'] : null;
+		if ( ! $b ) {
+			wp_send_json_error( array( 'message' => self::profile_reason( sanitize_key( (string) ( $reply['reason'] ?? '' ) ) ) ) );
+		}
+		$text  = static function ( $key, $max ) use ( $b ) {
+			return substr( sanitize_text_field( (string) ( $b[ $key ] ?? '' ) ), 0, $max );
+		};
+		$coord = static function ( $value, $limit ) {
+			return is_numeric( $value ) && abs( (float) $value ) <= $limit ? (string) round( (float) $value, 6 ) : '';
+		};
+		$type    = $text( 'schema_type', 60 );
+		$country = strtoupper( preg_replace( '/[^A-Za-z]/', '', $text( 'country', 10 ) ) );
+		$email   = sanitize_email( (string) ( $b['email'] ?? '' ) );
+		$out     = array(
+			'name'     => $text( 'name', 200 ),
+			'type'     => isset( self::types()[ $type ] ) ? $type : '',
+			'phone'    => $text( 'phone', 40 ),
+			'email'    => is_email( $email ) ? $email : '',
+			'street'   => $text( 'street', 200 ),
+			'city'     => $text( 'city', 100 ),
+			'region'   => $text( 'region', 100 ),
+			'postcode' => $text( 'postcode', 20 ),
+			'country'  => 2 === strlen( $country ) ? $country : '',
+			'lat'      => $coord( $b['lat'] ?? '', 90 ),
+			'lng'      => $coord( $b['lng'] ?? '', 180 ),
+			'gbp_url'  => self::profile_url( (string) ( $b['maps_url'] ?? '' ) ),
+			'hours'    => array(),
+		);
+		foreach ( array_keys( self::days() ) as $day ) {
+			$h = isset( $b['hours'][ $day ] ) && is_array( $b['hours'][ $day ] ) ? $b['hours'][ $day ] : null;
+			if ( ! $h ) {
+				continue;
+			}
+			$state = isset( $h['state'] ) && in_array( $h['state'], array( 'open', 'closed', 'all' ), true ) ? $h['state'] : 'closed';
+			$out['hours'][ $day ] = array(
+				'state' => $state,
+				'open'  => isset( $h['open'] ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', (string) $h['open'] ) ? $h['open'] : '09:00',
+				'close' => isset( $h['close'] ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', (string) $h['close'] ) ? $h['close'] : '17:00',
+			);
+		}
+		wp_send_json_success( $out );
+	}
+
+	/** A link to the business on Google: an https address on a Google host, or ''. */
+	private static function profile_url( $raw ) {
+		$url  = esc_url_raw( trim( $raw ), array( 'https' ) );
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		foreach ( array( 'google.com', 'goo.gl', 'g.page', 'g.co' ) as $domain ) {
+			if ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
+				return substr( $url, 0, 500 );
+			}
+		}
+		return '';
+	}
+
 	// ---- The screen ----
 
 	public static function save() {
@@ -298,6 +389,7 @@ class NRSEO_Local {
 			'price'    => substr( $post( 'price' ), 0, 20 ),
 			'lat'      => $coord( $post( 'lat' ), 90 ),
 			'lng'      => $coord( $post( 'lng' ), 180 ),
+			'gbp_url'  => self::profile_url( isset( $_POST['gbp_url'] ) ? sanitize_text_field( wp_unslash( $_POST['gbp_url'] ) ) : '' ),
 			'hours'    => array(),
 		);
 		// Both halves of a map position or neither.
@@ -336,6 +428,13 @@ class NRSEO_Local {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="nrseo_save_local">';
 		wp_nonce_field( 'nrseo_save_local' );
 		echo '<div class="nrseo-card-pad">';
+
+		NRSEO_Admin::set_row_open( __( 'Google Business Profile', 'nice-rank-seo' ), __( 'Link your listing on Google, and fill this form from it so the two say the same thing.', 'nice-rank-seo' ) );
+		NRSEO_Admin::field( 'gbp_url', __( 'Link to your Google Business Profile', 'nice-rank-seo' ), $o['gbp_url'], __( 'In Google Maps, open your business and press Share to copy the link. Search engines are told this is the same business.', 'nice-rank-seo' ), 'https://www.google.com/maps/place/…', 'url' );
+		$connected = NRSEO_Connect::is_connected();
+		echo wp_kses( '<p class="nrseo-fill"><button type="button" class="nrseo-btn" id="nrseo-gbp-fill"' . ( $connected ? '' : ' disabled' ) . '>' . NRSEO_UI::icon( 'refresh', 16 ) . esc_html__( 'Scan and fill from Google', 'nice-rank-seo' ) . '</button> <span class="nrseo-muted" id="nrseo-gbp-status" role="status"></span></p>', nrseo_allowed_html() );
+		echo '<p class="nrseo-help">' . esc_html( $connected ? __( 'Nice Rank reads your Google Business Profile and fills the fields below. Nothing is saved until you press Save changes.', 'nice-rank-seo' ) : __( 'Filling from Google needs this site connected to Nice Rank, which reads your Google Business Profile for you. Without it, enter the details below by hand.', 'nice-rank-seo' ) ) . '</p>';
+		echo '</div></div>';
 
 		NRSEO_Admin::set_row_open( __( 'Business', 'nice-rank-seo' ), __( 'Who you are and how to reach you.', 'nice-rank-seo' ) );
 		NRSEO_Admin::field( 'name', __( 'Business name', 'nice-rank-seo' ), $o['name'], '', self::name() );

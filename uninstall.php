@@ -15,7 +15,7 @@ $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}nrseo_links" ); // phpcs:igno
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}nrseo_redirects" ); // phpcs:ignore WordPress.DB
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}nrseo_404" ); // phpcs:ignore WordPress.DB
 
-foreach ( array( 'nrseo_settings', 'nrseo_connection', 'nrseo_db_version', 'nrseo_scan_state', 'nrseo_pages_cache', 'nrseo_heartbeat', 'nrseo_seo', 'nrseo_drafts_checked', 'nrseo_robots', 'nrseo_local', 'nrseo_import_last' ) as $nrseo_option ) {
+foreach ( array( 'nrseo_settings', 'nrseo_connection', 'nrseo_db_version', 'nrseo_scan_state', 'nrseo_pages_cache', 'nrseo_heartbeat', 'nrseo_seo', 'nrseo_drafts_checked', 'nrseo_robots', 'nrseo_local', 'nrseo_import_last', 'nrseo_integrations', 'nrseo_welcome' ) as $nrseo_option ) {
 	delete_option( $nrseo_option );
 }
 foreach ( array( '_nrseo_scan', '_nrseo_issues', '_nrseo_words', '_nrseo_title_hash', '_nrseo_desc_hash', '_nrseo_title', '_nrseo_description', '_nrseo_keyword', '_nrseo_noindex', '_nrseo_social', '_nrseo_social_state', '_nrseo_social_tries', '_nrseo_social_reason', '_nrseo_social_url' ) as $nrseo_key ) {

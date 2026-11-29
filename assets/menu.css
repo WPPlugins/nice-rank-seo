@@ -1,0 +1,6 @@
+/* The Nice Rank mark as the icon of the plugin's item in the WordPress sidebar. Loaded on every admin screen. */
+#adminmenu #toplevel_page_nice-rank .wp-menu-image { background: url("menu-icon.svg") center / 20px 18px no-repeat; }
+#adminmenu #toplevel_page_nice-rank .wp-menu-image::before { content: none; }
+/* On the highlighted (current) item the background is the admin's accent colour, so the N turns white to stay readable. */
+#adminmenu #toplevel_page_nice-rank.wp-has-current-submenu .wp-menu-image,
+#adminmenu #toplevel_page_nice-rank.current .wp-menu-image { background-image: url("menu-icon-current.svg"); }

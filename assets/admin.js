@@ -72,6 +72,7 @@
 		var status = document.getElementById('nrseo-scan-status');
 		var step = function (start) {
 			scan.disabled = true;
+			scan.classList.add('is-busy');
 			post('nrseo_scan', start ? { start: 1 } : {}).then(function (r) {
 				if (!r || !r.success) {
 					throw new Error('scan');
@@ -84,6 +85,7 @@
 				}
 			}).catch(function () {
 				scan.disabled = false;
+				scan.classList.remove('is-busy');
 				status.textContent = t.scanFail;
 			});
 		};
@@ -263,3 +265,74 @@
 		}
 	});
 })();
+
+(function () {
+	'use strict';
+	// A button with the refresh arrows turns them from the click until the page it leads to has loaded.
+	document.addEventListener('click', function (e) {
+		var button = e.target.closest && e.target.closest('.nrseo-btn');
+		if (button && button.querySelector('.nrseo-icon-refresh') && !button.classList.contains('nrseo-confirm')) {
+			button.classList.add('is-busy');
+		}
+	});
+	// Coming back with the browser's Back button shows the page as it was left, so the arrows are stopped.
+	window.addEventListener('pageshow', function () {
+		Array.prototype.forEach.call(document.querySelectorAll('a.nrseo-btn.is-busy'), function (button) {
+			button.classList.remove('is-busy');
+		});
+	});
+})();
+
+(function () {
+	'use strict';
+	// Local SEO: "Scan and fill from Google" asks Nice Rank for the business details and puts them in the form.
+	var fill = document.getElementById('nrseo-gbp-fill');
+	if (!fill || !window.nrseoAdmin) {
+		return;
+	}
+	var status = document.getElementById('nrseo-gbp-status');
+	var form = fill.closest('form');
+	function set(name, value) {
+		var field = form.querySelector('[name="' + name + '"]');
+		if (field && value !== undefined && value !== null && value !== '') {
+			field.value = value;
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			return true;
+		}
+		return false;
+	}
+	fill.addEventListener('click', function () {
+		fill.disabled = true;
+		fill.classList.add('is-busy');
+		status.textContent = nrseoAdmin.text.gbpWorking;
+		var body = 'action=nrseo_gbp_fetch&nonce=' + encodeURIComponent(nrseoAdmin.nonce);
+		fetch(nrseoAdmin.ajax, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
+			.then(function (r) {
+				return r.json();
+			})
+			.then(function (r) {
+				if (!r || !r.success) {
+					throw new Error(r && r.data && r.data.message ? r.data.message : nrseoAdmin.text.gbpFail);
+				}
+				var d = r.data;
+				var count = 0;
+				['name', 'type', 'phone', 'email', 'street', 'city', 'region', 'postcode', 'country', 'lat', 'lng', 'gbp_url'].forEach(function (key) {
+					count += set(key, d[key]) ? 1 : 0;
+				});
+				Object.keys(d.hours || {}).forEach(function (day) {
+					set('hours[' + day + '][open]', d.hours[day].open);
+					set('hours[' + day + '][close]', d.hours[day].close);
+					count += set('hours[' + day + '][state]', d.hours[day].state) ? 1 : 0;
+				});
+				status.textContent = nrseoAdmin.text.gbpDone.replace('%d', count);
+			})
+			.catch(function (e) {
+				status.textContent = e.message || nrseoAdmin.text.gbpFail;
+			})
+			.then(function () {
+				fill.disabled = false;
+				fill.classList.remove('is-busy');
+			});
+	});
+})();
+

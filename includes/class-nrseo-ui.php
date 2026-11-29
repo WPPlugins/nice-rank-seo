@@ -39,7 +39,7 @@ class NRSEO_UI {
 			'redirect'  => '<path d="M4 6v5a3 3 0 0 0 3 3h12"/><path d="m15 10 4 4-4 4"/>',
 			'robot'     => '<rect x="5" y="9" width="14" height="10" rx="2"/><path d="M12 5v4M9.5 13.5v1M14.5 13.5v1M3 13v3M21 13v3"/><circle cx="12" cy="4" r="1"/>',
 		);
-		return '<svg class="nrseo-icon" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ( $paths[ $name ] ?? '' ) . '</svg>';
+		return '<svg class="nrseo-icon nrseo-icon-' . sanitize_html_class( $name ) . '" width="' . (int) $size . '" height="' . (int) $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}
 
 	public static function logo() {
@@ -98,6 +98,8 @@ class NRSEO_UI {
 		}
 		echo '</ul></nav></aside><div class="nrseo-body' . ( $rail ? ' has-rail' : '' ) . '"><main class="nrseo-main">';
 		self::banners();
+		/** Fires under the banners on each Nice Rank SEO screen. $current is the screen's page slug. */
+		do_action( 'nrseo_after_banners', $current );
 	}
 
 	public static function rail_open() {

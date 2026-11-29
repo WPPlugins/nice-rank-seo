@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Nice Rank SEO
  * Description:       Search titles, structured data, redirects, local business details, a page-by-page task list and form leads. Works alone or with Nice Rank.
- * Version:           1.2.5
+ * Version:           1.2.9
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Nice Rank
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'NRSEO_VERSION', '1.2.5' );
+define( 'NRSEO_VERSION', '1.2.9' );
 define( 'NRSEO_DB_VERSION', '2' );
 define( 'NRSEO_FILE', __FILE__ );
 define( 'NRSEO_DIR', plugin_dir_path( __FILE__ ) );
@@ -34,6 +34,8 @@ require_once NRSEO_DIR . 'includes/class-nrseo-robots.php';
 require_once NRSEO_DIR . 'includes/class-nrseo-redirects.php';
 require_once NRSEO_DIR . 'includes/class-nrseo-local.php';
 require_once NRSEO_DIR . 'includes/class-nrseo-import.php';
+require_once NRSEO_DIR . 'includes/class-nrseo-integrations.php';
+require_once NRSEO_DIR . 'includes/class-nrseo-welcome.php';
 if ( is_admin() ) {
 	require_once NRSEO_DIR . 'includes/class-nrseo-ui.php';
 	require_once NRSEO_DIR . 'includes/class-nrseo-admin.php';
@@ -374,8 +376,10 @@ add_action(
 		NRSEO_Redirects::init();
 		NRSEO_Local::init();
 		NRSEO_Import::init();
+		NRSEO_Integrations::init();
 		if ( is_admin() ) {
 			NRSEO_Admin::init();
+			NRSEO_Welcome::init();
 		}
 	}
 );

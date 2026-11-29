@@ -36,6 +36,93 @@ class NRSEO_Drafts {
 	}
 
 	/**
+	 * Category and tag names from Nice Rank, cleaned and limited (10 categories, 20 tags, 60 characters each).
+	 *
+	 * @param mixed $list Names as sent.
+	 * @param int   $max  Most names kept.
+	 * @return string[]
+	 */
+	private static function names( $list, $max ) {
+		$out = array();
+		foreach ( array_slice( (array) $list, 0, $max ) as $name ) {
+			$name = trim( sanitize_text_field( (string) $name ) );
+			if ( '' !== $name && mb_strlen( $name ) <= 60 && ! in_array( mb_strtolower( $name ), array_map( 'mb_strtolower', $out ), true ) ) {
+				$out[] = $name;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Sets the draft's categories (an existing category of the same name, or a new one) and tags.
+	 *
+	 * @param int   $post_id Draft just created.
+	 * @param array $d       The draft from Nice Rank.
+	 */
+	private static function apply_terms( $post_id, $d ) {
+		$ids = array();
+		foreach ( self::names( $d['categories'] ?? array(), 10 ) as $name ) {
+			$term = term_exists( $name, 'category' );
+			if ( ! $term ) {
+				$term = wp_insert_term( $name, 'category' );
+			}
+			if ( ! is_wp_error( $term ) && ! empty( $term['term_id'] ) ) {
+				$ids[] = (int) $term['term_id'];
+			}
+		}
+		if ( $ids ) {
+			wp_set_post_categories( $post_id, $ids, false );
+		}
+		$tags = self::names( $d['tags'] ?? array(), 20 );
+		if ( $tags ) {
+			wp_set_post_tags( $post_id, $tags, false );
+		}
+	}
+
+	/**
+	 * Downloads the picture Nice Rank sent (a short-lived https link) into the Media Library and sets it as the
+	 * draft's featured image, with its alternative text.
+	 *
+	 * @param int   $post_id Draft just created.
+	 * @param array $image   { url, filename, alt }.
+	 */
+	private static function apply_featured_image( $post_id, $image ) {
+		// https only; plain http is accepted only while the plugin itself talks to an http app (a local test copy).
+		$schemes = 0 === strpos( NRSEO_Api::app_url(), 'http://' ) ? array( 'http', 'https' ) : array( 'https' );
+		$url     = esc_url_raw( (string) ( $image['url'] ?? '' ), $schemes );
+		if ( '' === $url ) {
+			return;
+		}
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$tmp = download_url( $url, 30 );
+		if ( is_wp_error( $tmp ) ) {
+			return;
+		}
+		$name = sanitize_file_name( (string) ( $image['filename'] ?? '' ) );
+		$file = array(
+			'name'     => '' !== $name ? $name : 'nice-rank-image.jpg',
+			'tmp_name' => $tmp,
+		);
+		$check = wp_check_filetype_and_ext( $tmp, $file['name'] );
+		if ( empty( $check['type'] ) || ! in_array( $check['type'], array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ), true ) ) {
+			wp_delete_file( $tmp );
+			return;
+		}
+		$attachment = media_handle_sideload( $file, $post_id );
+		if ( is_wp_error( $attachment ) ) {
+			wp_delete_file( $tmp );
+			return;
+		}
+		$alt = sanitize_text_field( (string) ( $image['alt'] ?? '' ) );
+		if ( '' !== $alt ) {
+			update_post_meta( (int) $attachment, '_wp_attachment_image_alt', $alt );
+		}
+		set_post_thumbnail( $post_id, (int) $attachment );
+	}
+
+	/**
 	 * Fetches waiting drafts, saves them, and tells Nice Rank what happened. Also reports drafts published since.
 	 *
 	 * @return array|WP_Error { created: int, failed: int }
@@ -103,6 +190,13 @@ class NRSEO_Drafts {
 				if ( 'none' === NRSEO_Seo::provider() && ! empty( $d['keyword'] ) ) {
 					update_post_meta( $post_id, '_nrseo_keyword', sanitize_text_field( (string) $d['keyword'] ) );
 				}
+				// Categories, tags and the featured image chosen in Nice Rank (1.3.0). Each is optional and never fails the draft.
+				if ( 'post' === get_post_type( $post_id ) ) {
+					self::apply_terms( (int) $post_id, $d );
+				}
+				if ( ! empty( $d['featured_image'] ) && is_array( $d['featured_image'] ) ) {
+					self::apply_featured_image( (int) $post_id, $d['featured_image'] );
+				}
 				++$created;
 			}
 			// A draft that already exists here is confirmed again, so a lost reply never makes a second copy.
@@ -149,11 +243,89 @@ class NRSEO_Drafts {
 				}
 			}
 		}
+		// Structured data from Schema Builder (1.2.7), collected on the same check. It never affects the drafts above.
+		self::pull_schemas();
 		update_option( 'nrseo_drafts_checked', time(), false );
 		return array(
 			'created' => $created,
 			'failed'  => $failed,
 		);
+	}
+
+	/**
+	 * The post or page at a Nice Rank page address on this site, or 0. The home page counts when it shows a page.
+	 *
+	 * @param string $url Page address from Nice Rank.
+	 * @return int
+	 */
+	private static function post_for_url( $url ) {
+		$url  = esc_url_raw( (string) $url );
+		$bare = static function ( $u ) {
+			return preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( $u, PHP_URL_HOST ) ) );
+		};
+		if ( '' === $url || $bare( $url ) !== $bare( home_url() ) ) {
+			return 0;
+		}
+		// The same host with or without www, http or https: look the page up by its path on this site's own address.
+		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+		$url   = home_url( '/' . ltrim( $path, '/' ) . ( '' !== $query ? '?' . $query : '' ) );
+		$id    = url_to_postid( $url );
+		if ( ! $id && untrailingslashit( (string) wp_parse_url( $url, PHP_URL_PATH ) ) === untrailingslashit( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ) && 'page' === get_option( 'show_on_front' ) ) {
+			$id = (int) get_option( 'page_on_front' );
+		}
+		return $id && in_array( get_post_status( $id ), array( 'publish', 'private', 'draft', 'pending', 'future' ), true ) ? (int) $id : 0;
+	}
+
+	/**
+	 * Collects approved schemas and keeps each one waiting on its page until someone ticks "Add to this page" in the page's
+	 * Nice Rank SEO box. A schema already waiting there is replaced; one already on the page stays until the new one is added.
+	 */
+	public static function pull_schemas() {
+		$reply = NRSEO_Api::request( 'GET', '/api/public/wp/schemas' );
+		if ( is_wp_error( $reply ) ) {
+			return;
+		}
+		$results = array();
+		foreach ( array_slice( (array) ( $reply['schemas'] ?? array() ), 0, 20 ) as $item ) {
+			if ( ! is_array( $item ) || empty( $item['id'] ) ) {
+				continue;
+			}
+			$id     = sanitize_text_field( (string) $item['id'] );
+			$schema = is_array( $item['schema_json'] ?? null ) ? $item['schema_json'] : null;
+			$type   = $schema && is_string( $schema['@type'] ?? null ) ? sanitize_text_field( $schema['@type'] ) : '';
+			if ( '' === $type ) {
+				$results[] = array( 'id' => $id, 'status' => 'failed', 'error' => 'invalid_schema' );
+				continue;
+			}
+			$post_id = self::post_for_url( (string) ( $item['page_url'] ?? '' ) );
+			if ( ! $post_id ) {
+				$results[] = array( 'id' => $id, 'status' => 'failed', 'error' => 'page_not_found' );
+				continue;
+			}
+			unset( $schema['@context'] );
+			$json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+			if ( ! $json || strlen( $json ) > 20000 ) {
+				$results[] = array( 'id' => $id, 'status' => 'failed', 'error' => 'invalid_schema' );
+				continue;
+			}
+			$saved = update_post_meta(
+				$post_id,
+				'_nrseo_schema_pending',
+				array(
+					'id'       => $id,
+					'type'     => $type,
+					'json'     => $json,
+					'received' => time(),
+				)
+			);
+			$results[] = false === $saved && ! get_post_meta( $post_id, '_nrseo_schema_pending', true )
+				? array( 'id' => $id, 'status' => 'failed', 'error' => 'could_not_save' )
+				: array( 'id' => $id, 'status' => 'saved', 'post_id' => $post_id );
+		}
+		if ( $results ) {
+			NRSEO_Api::request( 'POST', '/api/public/wp/schemas/ack', array( 'results' => $results ) );
+		}
 	}
 
 	public static function handle_pull() {

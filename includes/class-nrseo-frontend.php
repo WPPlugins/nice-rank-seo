@@ -184,7 +184,9 @@ class NRSEO_Frontend {
 	}
 
 	private static function image() {
-		$id = is_singular() && has_post_thumbnail() ? get_post_thumbnail_id() : (int) self::options()['site_image'];
+		$o  = self::options();
+		// A page's own picture first, then the sharing image, then the logo, so one upload is enough.
+		$id = is_singular() && has_post_thumbnail() ? get_post_thumbnail_id() : (int) ( $o['site_image'] ? $o['site_image'] : $o['org_logo'] );
 		$src = $id ? wp_get_attachment_image_src( $id, 'full' ) : false;
 		return $src ? $src : null;
 	}
@@ -327,6 +329,18 @@ class NRSEO_Frontend {
 					$article['image'] = $image[0];
 				}
 				$graph[] = $article;
+			}
+		}
+		// Structured data from Nice Rank's Schema Builder, only once someone on the site added it to this page (1.2.7).
+		if ( is_singular() ) {
+			$live = get_post_meta( get_queried_object_id(), '_nrseo_schema_live', true );
+			$node = is_array( $live ) && ! empty( $live['json'] ) ? json_decode( (string) $live['json'], true ) : null;
+			if ( is_array( $node ) && ! empty( $node['@type'] ) ) {
+				unset( $node['@context'] );
+				if ( empty( $node['@id'] ) ) {
+					$node['@id'] = $url . '#nicerank-' . sanitize_key( (string) $node['@type'] );
+				}
+				$graph[] = $node;
 			}
 		}
 		// Lets other parts of the plugin add to the structured data, such as the local business.
@@ -488,6 +502,23 @@ class NRSEO_Frontend {
 		}
 		echo '</div>';
 
+		// Structured data from Nice Rank's Schema Builder (1.2.7): waiting until someone ticks the box, then on the page.
+		$pending = get_post_meta( $post->ID, '_nrseo_schema_pending', true );
+		$live    = get_post_meta( $post->ID, '_nrseo_schema_live', true );
+		if ( is_array( $pending ) && ! empty( $pending['type'] ) ) {
+			echo '<div class="nrseo-mb-schema is-waiting"><p><strong>' . esc_html__( 'Structured data from Nice Rank', 'nice-rank-seo' ) . '</strong> ';
+			/* translators: %s: schema type, for example LocalBusiness */
+			echo esc_html( sprintf( __( 'A %s schema is waiting for your OK. Nothing is added to this page until you tick the box and update the page.', 'nice-rank-seo' ), $pending['type'] ) ) . '</p>';
+			echo '<label class="nrseo-mb-option"><input type="checkbox" name="nrseo_schema_approve" value="1"><span>' . esc_html__( 'Add to this page', 'nice-rank-seo' ) . '</span></label>';
+			echo '<pre class="nrseo-mb-code">' . esc_html( (string) wp_json_encode( json_decode( (string) $pending['json'], true ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '</pre></div>';
+		}
+		if ( is_array( $live ) && ! empty( $live['type'] ) ) {
+			echo '<div class="nrseo-mb-schema is-live"><p><strong>' . esc_html__( 'Structured data from Nice Rank', 'nice-rank-seo' ) . '</strong> ';
+			/* translators: %s: schema type, for example LocalBusiness */
+			echo esc_html( sprintf( __( 'A %s schema is on this page.', 'nice-rank-seo' ), $live['type'] ) ) . '</p>';
+			echo '<label class="nrseo-mb-option"><input type="checkbox" name="nrseo_schema_remove" value="1"><span>' . esc_html__( 'Remove from this page', 'nice-rank-seo' ) . '</span></label></div>';
+		}
+
 		echo '<div class="nrseo-mb-tabs" role="tablist" aria-label="' . esc_attr__( 'Nice Rank SEO', 'nice-rank-seo' ) . '">';
 		echo wp_kses( $tab( 'search', 'seo', __( 'Search appearance', 'nice-rank-seo' ), true ), nrseo_allowed_html() );
 		echo wp_kses( $tab( 'checks', 'tasks', __( 'Checks', 'nice-rank-seo' ), false, $saved ? '<b class="nrseo-mb-count ' . ( $todo ? 'is-todo' : 'is-ok' ) . '">' . (int) ( $todo ? count( $todo ) : count( $done ) ) . '</b>' : '' ), nrseo_allowed_html() );
@@ -560,6 +591,15 @@ class NRSEO_Frontend {
 			} else {
 				update_post_meta( $post_id, $key, $value );
 			}
+		}
+		// Structured data from Nice Rank: added only when a person ticks the box, removed the same way.
+		if ( ! empty( $_POST['nrseo_schema_remove'] ) ) {
+			delete_post_meta( $post_id, '_nrseo_schema_live' );
+		}
+		$pending = get_post_meta( $post_id, '_nrseo_schema_pending', true );
+		if ( ! empty( $_POST['nrseo_schema_approve'] ) && is_array( $pending ) && ! empty( $pending['json'] ) ) {
+			update_post_meta( $post_id, '_nrseo_schema_live', array_merge( $pending, array( 'approved' => time(), 'approved_by' => get_current_user_id() ) ) );
+			delete_post_meta( $post_id, '_nrseo_schema_pending' );
 		}
 	}
 }

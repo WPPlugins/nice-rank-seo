@@ -77,3 +77,9 @@
 
 @media (max-width: 600px) { .nrseo-mb-panel { padding: 16px; } .nrseo-mb-top { padding: 12px 16px; } .nrseo-mb-tabs { padding: 0 8px; } .nrseo-mb-tab, .nrseo-mb-seg button, .nrseo-mb-chip { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .nrseo-mb *, .nrseo-bar span { transition: none !important; } }
+
+/* Structured data from Nice Rank (1.2.7): waiting for the site's OK, or on the page. */
+.nrseo-mb-schema { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--m-border); border-radius: 10px; background: #f6f9ff; }
+.nrseo-mb-schema.is-live { background: #f3fbf6; }
+.nrseo-mb-schema p { margin: 0 0 10px; }
+.nrseo-mb-code { max-height: 220px; overflow: auto; margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fff; font-size: 12px; white-space: pre-wrap; word-break: break-word; }

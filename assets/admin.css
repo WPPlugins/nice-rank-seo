@@ -251,3 +251,9 @@ body.nrseo-admin #wpbody-content > .notice, body.nrseo-admin #wpbody-content > .
 @media (max-width: 782px) { .nrseo-redirect-form, .nrseo-pair { grid-template-columns: minmax(0, 1fr); } .nrseo-hours-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nrseo-hours-times { grid-column: 1 / -1; } .nrseo-hours-row:not([data-state="open"]) .nrseo-hours-times { display: none; } }
 .nrseo-app select.nrseo-input { height: 40px; min-height: 40px; line-height: 1.4; padding-top: 0; padding-bottom: 0; }
 .nrseo-import-note { margin: 0 0 22px !important; } .nrseo-import-form { margin-top: 18px; } .nrseo-import-form .nrseo-check-row { font-weight: 400; align-items: flex-start; } .nrseo-import-form .nrseo-check-row input { margin-top: 3px; }
+/* Refresh arrows turn while their button is working. */
+@keyframes nrseo-spin { to { transform: rotate(360deg); } }
+.nrseo-btn.is-busy .nrseo-icon-refresh { animation: nrseo-spin .8s linear infinite; transform-origin: 50% 50%; }
+.nrseo-btn.is-busy:disabled { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .nrseo-btn.is-busy .nrseo-icon-refresh { animation: none; } }
+.nrseo-fill { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 0 4px; }
